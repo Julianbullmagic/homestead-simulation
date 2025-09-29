@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Off-Grid Water System Simulator</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: Arial, sans-serif;
+            background: #87CEEB;
+        }
+        #info {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 13px;
+            max-width: 400px;
+            max-height: calc(100vh - 20px);
+            overflow-y: auto;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            z-index: 100;
+        }
+        #powerInfo {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 13px;
+            max-width: 400px;
+            max-height: calc(100vh - 20px);
+            overflow-y: auto;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            z-index: 100;
+        }
+        #controls {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 12px;
+            border-radius: 8px;
+            max-width: 400px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            z-index: 50;
+        }
+        button {
+            margin: 5px;
+            padding: 8px 15px;
+            cursor: pointer;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        button:hover {
+            background: #45a049;
+        }
+        .metric {
+            margin: 5px 0;
+            padding: 4px;
+            background: #f0f0f0;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+        .label {
+            font-weight: bold;
+            color: #333;
+        }
+        .value {
+            color: #2196F3;
+            font-weight: bold;
+        }
+        #monthDisplay {
+            font-size: 18px;
+            font-weight: bold;
+            color: #2196F3;
+            margin-bottom: 10px;
+        }
+        .tab-buttons {
+            display: flex;
+            gap: 5px;
+            margin-bottom: 8px;
+            border-bottom: 2px solid #ddd;
+        }
+        .tab-button {
+            padding: 5px 10px;
+            background: #e0e0e0;
+            border: none;
+            border-radius: 4px 4px 0 0;
+            cursor: pointer;
+            font-size: 11px;
+            transition: background 0.2s;
+        }
+        .tab-button:hover {
+            background: #d0d0d0;
+        }
+        .tab-button.active {
+            background: #2196F3;
+            color: white;
+        }
+        .tab-content {
+            display: none;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        .breakdown-item {
+            margin: 3px 0;
+            padding: 3px 8px;
+            background: #f8f8f8;
+            border-radius: 3px;
+            font-size: 11px;
+            display: flex;
+            justify-content: space-between;
+        }
+        .breakdown-item .item-name {
+            color: #555;
+        }
+        .breakdown-item .item-value {
+            color: #2196F3;
+            font-weight: bold;
+        }
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+            cursor: pointer;
+        }
+        .panel-title {
+            font-size: 16px;
+            font-weight: bold;
+        }
+        .expand-btn {
+            background: #2196F3;
+            color: white;
+            border: none;
+            padding: 4px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 11px;
+        }
+        .expand-btn:hover {
+            background: #1976D2;
+        }
+        .panel-content {
+            display: none;
+        }
+        .panel-content.expanded {
+            display: block;
+        }
+        .panel-summary {
+            font-size: 11px;
+            color: #666;
+            margin-top: 3px;
+        }
+    </style>
+</head>
+<body>
+    <div id="info">
+        <div class="panel-header" onclick="toggleWaterPanel()">
+            <div>
+                <div class="panel-title" style="color: #2196F3;">💧 Water System</div>
+                <div class="panel-summary">Tank: <span id="tankLevelMini">40000</span>L | Rain: <span id="rainfallMini">41.2</span>mm</div>
+            </div>
+            <button class="expand-btn" id="waterExpandBtn">Expand</button>
+        </div>
+        
+        <div class="panel-content" id="waterPanelContent">
+            <div id="monthDisplay">Month: January</div>
+            <div style="font-size: 12px; color: #666; margin-bottom: 8px;">Water Usage (2 people)</div>
+            
+            <div class="tab-buttons">
+            <button class="tab-button active" onclick="switchWaterTab('overview')">Overview</button>
+            <button class="tab-button" onclick="switchWaterTab('breakdown')">Breakdown</button>
+        </div>
+
+        <div id="waterOverview" class="tab-content active">
+            <div class="metric">
+                <span class="label">Tank Level:</span> 
+                <span class="value" id="tankLevel">40000</span> / <span class="value">45000</span> L
+            </div>
+            <div class="metric">
+                <span class="label">Storage Capacity:</span> 
+                <span class="value">3 × 15,000L tanks</span>
+            </div>
+            <div class="metric">
+                <span class="label">Rainfall:</span> 
+                <span class="value" id="rainfall">41.2</span> mm
+            </div>
+            <div class="metric">
+                <span class="label">Collected:</span> 
+                <span class="value" id="collected">8600</span> L
+            </div>
+            <div class="metric">
+                <span class="label">Used:</span> 
+                <span class="value" id="used">8500</span> L
+            </div>
+            <div class="metric">
+                <span class="label">Status:</span> 
+                <span class="value" id="status">Good</span>
+            </div>
+        </div>
+
+        <div id="waterBreakdown" class="tab-content">
+            <div style="font-weight: bold; margin-bottom: 8px; color: #2196F3;">Rainwater Collection</div>
+            <div class="breakdown-item">
+                <span class="item-name">🏠 House Roof Area</span>
+                <span class="item-value">208 m² (16m × 13m)</span>
+            </div>
+            <div class="breakdown-item">
+                <span class="item-name">🏭 Shed Roof Area</span>
+                <span class="item-value">165 m² (15m × 11m)</span>
+            </div>
+            <div class="breakdown-item">
+                <span class="item-name">📐 Total Collection Surface</span>
+                <span class="item-value">373 m²</span>
+            </div>
+            <div class="breakdown-item">
+                <span class="item-name">⚙️ Collection Efficiency</span>
+                <span class="item-value">80%</span>
+            </div>
+            
+            <div style="font-weight: bold; margin-top: 15px; margin-bottom: 8px; color: #2196F3;">Monthly Water Usage (Conservative)</div>
+            <div class="breakdown-item">
+                <span class="item-name">🚿 Showers (low-flow, shorter)</span>
+                <span class="item-value">4,500 L</span>
+            </div>
+            <div class="breakdown-item">
+                <span class="item-name">🧺 Laundry (efficient)</span>
+                <span class="item-value">2,500 L</span>
+            </div>
+            <div class="breakdown-item">
+                <span class="item-name">🍳 Drinking & Cooking</span>
+                <span class="item-value">1,500 L</span>
+            </div>
+            <div class="breakdown-item">
+                <span class="item-name">🐔 Chickens (12 birds)</span>
+                <span class="item-value">1,000 L</span>
+            </div>
+            <div class="breakdown-item">
+                <span class="item-name">🌱 Garden (drought-tolerant)</span>
+                <span class="item-value">2,000 L</span>
+            </div>
+            <div class="breakdown-item">
+                <span class="item-name">🚽 Toilet (low-flush/greywater)</span>
+                <span class="item-value">2,000 L</span>
+            </div>
+            <div style="margin-top: 10px; padding-top: 8px; border-top: 2px solid #2196F3; font-weight: bold;">
+                <div style="display: flex; justify-content: space-between;">
+                    <span>Average Monthly:</span>
+                    <span style="color: #2196F3;" id="totalWaterUsage">~12,000 L</span>
+                </div>
+                <div style="font-size: 11px; color: #666; margin-top: 5px;">
+                    Varies 10,000-14,000 L/month seasonally. Annual: ~145,000 L
+                </div>
+            </div>
+        </div>
+        </div>
+    </div>
+
+    <div id="powerInfo">
+        <div class="panel-header" onclick="togglePowerPanel()">
+            <div>
+                <div class="panel-title" style="color: #FF9800;">☀️ Solar System</div>
+                <div class="panel-summary">Battery: <span id="batteryLevelMini">10.0</span> kWh | Gen: <span id="generatingMini">3.2</span> kW</div>
+            </div>
+            <button class="expand-btn" id="powerExpandBtn">Expand</button>
+        </div>
+        
+        <div class="panel-content" id="powerPanelContent">
+            <div style="font-size: 18px; font-weight: bold; color: #FF9800; margin-bottom: 10px;">Solar System</div>
+            
+            <div class="tab-buttons">
+            <button class="tab-button active" onclick="switchPowerTab('overview')">Overview</button>
+            <button class="tab-button" onclick="switchPowerTab('breakdown')">Breakdown</button>
+        </div>
+
+        <div id="powerOverview" class="tab-content active">
+            <div class="metric">
+                <span class="label">Solar Array:</span> 
+                <span class="value">4 kW</span>
+            </div>
+            <div class="metric">
+                <span class="label">Panels:</span> 
+                <span class="value">10 × 400W</span>
+            </div>
+            <div class="metric">
+                <span class="label">Battery:</span> 
+                <span class="value" id="batteryLevel">10.0</span> / 10 kWh
+            </div>
+            <div class="metric">
+                <span class="label">Generating:</span> 
+                <span class="value" id="generating">3.2</span> kW
+            </div>
+            <div class="metric">
+                <span class="label">Using:</span> 
+                <span class="value">0.6</span> kW (2 people)
+            </div>
+            <div class="metric">
+                <span class="label">Daily Yield:</span> 
+                <span class="value" id="dailyYield">18</span> kWh
+            </div>
+            <div class="metric">
+                <span class="label">Status:</span> 
+                <span class="value" id="powerStatus" style="color: #00aa00;">Charging</span>
+            </div>
+        </div>
+
+        <div id="powerBreakdown" class="tab-content">
+            <div style="font-weight: bold; margin-bottom: 8px; color: #FF9800;">Daily Power Consumption</div>
+            <div class="breakdown-item">
+                <span class="item-name">🏠 Appliances & Lighting</span>
+                <span class="item-value">5.0 kWh</span>
+            </div>
+            <div class="breakdown-item">
+                <span class="item-name">❄️ Refrigerator/Freezer</span>
+                <span class="item-value">3.5 kWh</span>
+            </div>
+            <div class="breakdown-item">
+                <span class="item-name">💧 Water Pump</span>
+                <span class="item-value">1.5 kWh</span>
+            </div>
+            <div class="breakdown-item">
+                <span class="item-name">🧺 Washing Machine</span>
+                <span class="item-value">1.2 kWh</span>
+            </div>
+            <div class="breakdown-item">
+                <span class="item-name">💻 Electronics & WiFi</span>
+                <span class="item-value">2.0 kWh</span>
+            </div>
+            <div class="breakdown-item">
+                <span class="item-name">🌡️ Heating/Cooling (average)</span>
+                <span class="item-value">0.8 kWh</span>
+            </div>
+            <div style="margin-top: 10px; padding-top: 8px; border-top: 2px solid #FF9800; font-weight: bold;">
+                <div style="display: flex; justify-content: space-between;">
+                    <span>Total Daily:</span>
+                    <span style="color: #FF9800;">14 kWh</span>
+                </div>
+                <div style="font-size: 11px; color: #666; margin-top: 5px;">
+                    Solar generates 14-24 kWh/day depending on season
+                </div>
+            </div>
+        </div>
+        </div>
+    </div>
+
+    <div id="controls">
+        <div class="panel-header" onclick="toggleControlsPanel()">
+            <div>
+                <div class="panel-title" style="color: #4CAF50;">🏡 Homestead Info</div>
+                <div class="panel-summary">Supporting 2 working people</div>
+            </div>
+            <button class="expand-btn" id="controlsExpandBtn">Expand</button>
+        </div>
+        
+        <div class="panel-content" id="controlsPanelContent">
+            <button onclick="toggleAnimation()">Play/Pause</button>
+            <button onclick="resetSimulation()">Reset Year</button>
+            <button onclick="speedUp()">Speed Up</button>
+            <div style="margin-top: 15px; padding: 10px; background: #e8f4f8; border-radius: 4px; font-size: 12px;">
+                <div style="font-weight: bold; margin-bottom: 5px;">🏡 Supporting 2 Working People</div>
+                <div style="line-height: 1.5;">
+                    ✅ <strong>Water:</strong> 373m² roof collection → 145,000L/year (sustainable!)<br>
+                    ✅ <strong>Power:</strong> 4kW solar + 10kWh battery (14 kWh/day usage)<br>
+                    ✅ <strong>Gardens:</strong> 168m² drought-tolerant plants<br>
+                    <span style="color: #2196F3; font-weight: bold;">Conservative water use = fully self-sufficient for 2 working people!</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // Scene setup
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x87CEEB);
+        scene.fog = new THREE.Fog(0x87CEEB, 50, 200);
+
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(40, 30, 40);
+        camera.lookAt(0, 0, 0);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        document.body.appendChild(renderer.domElement);
+
+        // Lighting
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+        scene.add(ambientLight);
+
+        const sunLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        sunLight.position.set(50, 50, 30);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 2048;
+        sunLight.shadow.mapSize.height = 2048;
+        scene.add(sunLight);
+
+        // Ground
+        const groundGeometry = new THREE.PlaneGeometry(100, 100);
+        const groundMaterial = new THREE.MeshLambertMaterial({ color: 0xD2B48C });
+        const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+        ground.rotation.x = -Math.PI / 2;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        // Property boundary (50m x 20m)
+        const boundaryGeometry = new THREE.EdgesGeometry(new THREE.PlaneGeometry(50, 20));
+        const boundaryMaterial = new THREE.LineBasicMaterial({ color: 0x000000, linewidth: 2 });
+        const boundary = new THREE.LineSegments(boundaryGeometry, boundaryMaterial);
+        boundary.rotation.x = -Math.PI / 2;
+        boundary.position.y = 0.1;
+        scene.add(boundary);
+
+        // House (15m x 12m) - at far left end of property
+        const houseGeometry = new THREE.BoxGeometry(15, 4, 12);
+        const houseMaterial = new THREE.MeshLambertMaterial({ color: 0xD2691E });
+        const house = new THREE.Mesh(houseGeometry, houseMaterial);
+        house.position.set(-17, 2, 0);
+        house.castShadow = true;
+        house.receiveShadow = true;
+        scene.add(house);
+
+        // House roof
+        const houseRoofGeometry = new THREE.BoxGeometry(16, 0.3, 13);
+        const roofMaterial = new THREE.MeshLambertMaterial({ color: 0x8B4513 });
+        const houseRoof = new THREE.Mesh(houseRoofGeometry, roofMaterial);
+        houseRoof.position.set(-17, 4.5, 0);
+        houseRoof.castShadow = true;
+        scene.add(houseRoof);
+
+        // Shed (14m x 10m) - at far right end of property
+        const shedGeometry = new THREE.BoxGeometry(14, 3.5, 10);
+        const shedMaterial = new THREE.MeshLambertMaterial({ color: 0x696969 });
+        const shed = new THREE.Mesh(shedGeometry, shedMaterial);
+        shed.position.set(17, 1.75, 0);
+        shed.castShadow = true;
+        shed.receiveShadow = true;
+        scene.add(shed);
+
+        // Shed roof
+        const shedRoofGeometry = new THREE.BoxGeometry(15, 0.3, 11);
+        const shedRoof = new THREE.Mesh(shedRoofGeometry, roofMaterial);
+        shedRoof.position.set(17, 3.65, 0);
+        shedRoof.castShadow = true;
+        scene.add(shedRoof);
+
+        // Solar panels on shed roof (10 panels, 2m x 1.1m each - typical 400W panel size)
+        const solarPanelGeometry = new THREE.BoxGeometry(2, 0.05, 1.1);
+        const solarPanelMaterial = new THREE.MeshLambertMaterial({ color: 0x1a1a4d });
+        
+        const solarPanels = [];
+        // 2 rows of 5 panels
+        for (let row = 0; row < 2; row++) {
+            for (let col = 0; col < 5; col++) {
+                const panel = new THREE.Mesh(solarPanelGeometry, solarPanelMaterial);
+                panel.position.set(
+                    17 - 5 + col * 2.2,
+                    3.85,
+                    0 - 1.5 + row * 2.3
+                );
+                panel.rotation.x = -Math.PI / 8; // 22.5 degree tilt
+                scene.add(panel);
+                solarPanels.push(panel);
+            }
+        }
+
+        // Battery storage unit (near shed)
+        const batteryGeometry = new THREE.BoxGeometry(1.5, 1.2, 0.8);
+        const batteryMaterial = new THREE.MeshLambertMaterial({ color: 0x444444 });
+        const battery = new THREE.Mesh(batteryGeometry, batteryMaterial);
+        battery.position.set(24, 0.6, 0);
+        battery.castShadow = true;
+        scene.add(battery);
+
+        // Battery charge indicator (green glow)
+        const batteryGlowGeometry = new THREE.BoxGeometry(1.6, 1.3, 0.9);
+        const batteryGlowMaterial = new THREE.MeshBasicMaterial({ 
+            color: 0x00ff00, 
+            transparent: true, 
+            opacity: 0.3 
+        });
+        const batteryGlow = new THREE.Mesh(batteryGlowGeometry, batteryGlowMaterial);
+        batteryGlow.position.set(24, 0.6, 0);
+        scene.add(batteryGlow);
+
+        // Water tanks (3 x 15000L)
+        const tankGeometry = new THREE.CylinderGeometry(2, 2, 5, 16);
+        const tankMaterial = new THREE.MeshLambertMaterial({ color: 0x4169E1 });
+        
+        const tanks = [];
+        const tankPositions = [
+            { x: -17, z: 7 },    // Behind house (1 tank)
+            { x: 17, z: -6 },    // Behind shed left (tank 1)
+            { x: 17, z: 6 }      // Behind shed right (tank 2)
+        ];
+
+        tankPositions.forEach(pos => {
+            const tank = new THREE.Mesh(tankGeometry, tankMaterial);
+            tank.position.set(pos.x, 2.5, pos.z);
+            tank.castShadow = true;
+            tank.receiveShadow = true;
+            scene.add(tank);
+            tanks.push(tank);
+        });
+
+        // Water level indicator (inside first tank - visible)
+        const waterGeometry = new THREE.CylinderGeometry(1.8, 1.8, 4.5, 16);
+        const waterMaterial = new THREE.MeshLambertMaterial({ 
+            color: 0x1E90FF, 
+            transparent: true, 
+            opacity: 0.7 
+        });
+        const waterLevel = new THREE.Mesh(waterGeometry, waterMaterial);
+        waterLevel.position.set(tankPositions[0].x, 2.5, tankPositions[0].z);
+        scene.add(waterLevel);
+
+        // Garden beds (center area between buildings, 2 rows of 3)
+        const gardenGeometry = new THREE.BoxGeometry(8, 0.3, 3.5);
+        const gardenMaterial = new THREE.MeshLambertMaterial({ color: 0x228B22 });
+        
+        const gardenPositions = [
+            // Top row
+            { x: -5, z: 3.5 },
+            { x: 0, z: 3.5 },
+            { x: 5, z: 3.5 },
+            // Bottom row
+            { x: -5, z: -3.5 },
+            { x: 0, z: -3.5 },
+            { x: 5, z: -3.5 }
+        ];
+        
+        gardenPositions.forEach(pos => {
+            const garden = new THREE.Mesh(gardenGeometry, gardenMaterial);
+            garden.position.set(pos.x, 0.15, pos.z);
+            garden.receiveShadow = true;
+            scene.add(garden);
+        });
+
+        // Wilderness vegetation - shrubs and bushes (arid area)
+        // Scattered around OUTSIDE the 50m x 20m property boundary
+        const shrubColors = [0x6B8E23, 0x556B2F, 0x808000, 0x8B7355]; // Olive drab, dark olive, olive, tan
+        
+        // Generate random small shrubs outside the property boundary
+        const shrubCount = 60;
+        for (let i = 0; i < shrubCount; i++) {
+            const shrubSize = 0.3 + Math.random() * 0.6; // Random size 0.3-0.9
+            const shrubGeometry = new THREE.SphereGeometry(shrubSize, 8, 8);
+            const shrubColor = shrubColors[Math.floor(Math.random() * shrubColors.length)];
+            const shrubMaterial = new THREE.MeshLambertMaterial({ color: shrubColor });
+            const shrub = new THREE.Mesh(shrubGeometry, shrubMaterial);
+            
+            // Generate random position on ground plane but OUTSIDE property boundary
+            let x, z;
+            do {
+                x = (Math.random() - 0.5) * 90; // -45 to 45
+                z = (Math.random() - 0.5) * 90; // -45 to 45
+            } while (
+                // Keep generating until we're outside the property (50m x 20m)
+                x > -25 && x < 25 && z > -10 && z < 10
+            );
+            
+            shrub.position.set(
+                x,
+                shrubSize * 0.5, // Half height so it sits on ground
+                z
+            );
+            
+            shrub.castShadow = true;
+            shrub.receiveShadow = true;
+            scene.add(shrub);
+        }
+
+        // Generate taller bushes (clusters of spheres) outside property boundary
+        const tallBushCount = 20;
+        for (let i = 0; i < tallBushCount; i++) {
+            // Generate random position outside property boundary
+            let baseX, baseZ;
+            do {
+                baseX = (Math.random() - 0.5) * 90;
+                baseZ = (Math.random() - 0.5) * 90;
+            } while (
+                baseX > -25 && baseX < 25 && baseZ > -10 && baseZ < 10
+            );
+            
+            // Create cluster of 3-5 spheres for each tall bush
+            const spheresInCluster = 3 + Math.floor(Math.random() * 3); // 3-5 spheres
+            for (let j = 0; j < spheresInCluster; j++) {
+                const sphereSize = 0.4 + Math.random() * 0.5; // 0.4-0.9
+                const sphereGeometry = new THREE.SphereGeometry(sphereSize, 8, 8);
+                const sphereColor = shrubColors[Math.floor(Math.random() * shrubColors.length)];
+                const sphereMaterial = new THREE.MeshLambertMaterial({ color: sphereColor });
+                const sphere = new THREE.Mesh(sphereGeometry, sphereMaterial);
+                
+                // Position spheres in cluster - some higher, some offset
+                const offsetX = (Math.random() - 0.5) * 1.2;
+                const offsetZ = (Math.random() - 0.5) * 1.2;
+                const height = sphereSize * 0.5 + j * (0.5 + Math.random() * 0.8); // Stack vertically
+                
+                sphere.position.set(
+                    baseX + offsetX,
+                    height,
+                    baseZ + offsetZ
+                );
+                
+                sphere.castShadow = true;
+                sphere.receiveShadow = true;
+                scene.add(sphere);
+            }
+        }
+
+        // Rain particles
+        const rainParticles = [];
+        const rainGeometry = new THREE.BufferGeometry();
+        const rainCount = 1000;
+        const positions = new Float32Array(rainCount * 3);
+        
+        for (let i = 0; i < rainCount * 3; i += 3) {
+            positions[i] = Math.random() * 100 - 50;
+            positions[i + 1] = Math.random() * 40;
+            positions[i + 2] = Math.random() * 100 - 50;
+        }
+        
+        rainGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        const rainMaterial = new THREE.PointsMaterial({ color: 0xaaaaaa, size: 0.1, transparent: true });
+        const rain = new THREE.Points(rainGeometry, rainMaterial);
+        rain.visible = false;
+        scene.add(rain);
+
+        // Simulation data (usage for 2 people - sustainable with 373m² roof collection)
+        const monthData = [
+            { name: 'January', rain: 41.2, usage: 14000 },
+            { name: 'February', rain: 45.5, usage: 13000 },
+            { name: 'March', rain: 40.5, usage: 12000 },
+            { name: 'April', rain: 27.2, usage: 11000 },
+            { name: 'May', rain: 33.9, usage: 11000 },
+            { name: 'June', rain: 44.5, usage: 10000 },
+            { name: 'July', rain: 40.4, usage: 10000 },
+            { name: 'August', rain: 37.8, usage: 11000 },
+            { name: 'September', rain: 36.8, usage: 12000 },
+            { name: 'October', rain: 45.3, usage: 13000 },
+            { name: 'November', rain: 54.0, usage: 14000 },
+            { name: 'December', rain: 47.7, usage: 14000 }
+        ];
+
+        let currentMonth = 0;
+        let tankLevel = 40000; // Start at 40000L
+        const maxTankCapacity = 45000;
+        const roofArea = 373; // m² (House: 16x13=208 + Shed: 15x11=165)
+        const collectionEfficiency = 0.8;
+
+        // Power system variables (for 2 people)
+        let batteryLevel = 10.0; // kWh
+        const maxBatteryCapacity = 10.0; // kWh
+        const dailyUsage = 14; // kWh per day (2 people)
+        const hourlyUsage = dailyUsage / 24; // kWh per hour
+
+        let animating = true;
+        let speed = 1;
+        let monthProgress = 0;
+        let timeOfDay = 12; // Start at noon (0-24 hours)
+
+        function updateMonth() {
+            const month = monthData[currentMonth];
+            const collected = month.rain * roofArea * collectionEfficiency;
+            const used = month.usage;
+            const netChange = collected - used;
+            
+            tankLevel += netChange;
+            tankLevel = Math.max(0, Math.min(maxTankCapacity, tankLevel));
+
+            // Update water level visual
+            const fillPercentage = tankLevel / maxTankCapacity;
+            waterLevel.scale.y = fillPercentage;
+            waterLevel.position.y = 2.5 * fillPercentage;
+
+            // Update UI
+            document.getElementById('monthDisplay').textContent = `Month: ${month.name}`;
+            document.getElementById('tankLevel').textContent = Math.round(tankLevel);
+            document.getElementById('rainfall').textContent = month.rain;
+            document.getElementById('collected').textContent = Math.round(collected);
+            document.getElementById('used').textContent = used;
+            
+            // Update mini displays
+            document.getElementById('tankLevelMini').textContent = Math.round(tankLevel);
+            document.getElementById('rainfallMini').textContent = month.rain;
+            
+            let status = 'Good';
+            if (tankLevel < 10000) status = 'Low - Conserve!';
+            else if (tankLevel < 20000) status = 'Watch Usage';
+            else if (tankLevel > 42000) status = 'Excellent';
+            document.getElementById('status').textContent = status;
+            document.getElementById('status').style.color = 
+                tankLevel < 10000 ? '#ff0000' : 
+                tankLevel < 20000 ? '#ff8800' : '#00aa00';
+
+            // Show rain effect
+            rain.visible = month.rain > 30;
+
+            // Update solar yield based on month (more sun in summer)
+            const summerMonths = [11, 0, 1]; // Dec, Jan, Feb
+            const winterMonths = [5, 6, 7]; // Jun, Jul, Aug
+            let dailyYield;
+            if (summerMonths.includes(currentMonth)) {
+                dailyYield = 24; // kWh
+            } else if (winterMonths.includes(currentMonth)) {
+                dailyYield = 14; // kWh
+            } else {
+                dailyYield = 18; // kWh (spring/autumn)
+            }
+            document.getElementById('dailyYield').textContent = dailyYield;
+        }
+
+        function updatePowerSystem(deltaHours) {
+            // Calculate solar generation based on time of day
+            let generation = 0;
+            if (timeOfDay >= 6 && timeOfDay <= 18) {
+                // Parabolic curve for solar generation (peak at noon)
+                const hourFromNoon = Math.abs(12 - timeOfDay);
+                const efficiency = Math.max(0, 1 - (hourFromNoon / 6));
+                const peakPower = 4; // 4 kW system
+                generation = peakPower * efficiency * efficiency; // Square for more realistic curve
+            }
+
+            // Update battery
+            const netPower = generation - hourlyUsage;
+            batteryLevel += netPower * deltaHours;
+            batteryLevel = Math.max(0, Math.min(maxBatteryCapacity, batteryLevel));
+
+            // Update battery glow based on charge level
+            const chargePercent = batteryLevel / maxBatteryCapacity;
+            batteryGlow.material.opacity = 0.1 + (chargePercent * 0.4);
+            if (chargePercent < 0.2) {
+                batteryGlow.material.color.setHex(0xff0000); // Red when low
+            } else if (chargePercent < 0.5) {
+                batteryGlow.material.color.setHex(0xffaa00); // Orange
+            } else {
+                batteryGlow.material.color.setHex(0x00ff00); // Green
+            }
+
+            // Update solar panel shimmer during daytime
+            if (generation > 0) {
+                solarPanels.forEach((panel, i) => {
+                    const shimmer = 0.1 + Math.sin(Date.now() * 0.003 + i) * 0.05;
+                    panel.material.color.setRGB(0.1 + shimmer, 0.1 + shimmer, 0.3 + shimmer);
+                });
+            } else {
+                solarPanels.forEach(panel => {
+                    panel.material.color.setHex(0x1a1a4d);
+                });
+            }
+
+            // Update UI
+            document.getElementById('batteryLevel').textContent = batteryLevel.toFixed(1);
+            document.getElementById('generating').textContent = generation.toFixed(1);
+            
+            // Update mini displays
+            document.getElementById('batteryLevelMini').textContent = batteryLevel.toFixed(1);
+            document.getElementById('generatingMini').textContent = generation.toFixed(1);
+            
+            let powerStatus = 'Idle';
+            if (generation > hourlyUsage) {
+                powerStatus = 'Charging';
+                document.getElementById('powerStatus').style.color = '#00aa00';
+            } else if (batteryLevel > 0.5) {
+                powerStatus = 'On Battery';
+                document.getElementById('powerStatus').style.color = '#2196F3';
+            } else if (batteryLevel <= 0.5 && batteryLevel > 0.2) {
+                powerStatus = 'Low Battery';
+                document.getElementById('powerStatus').style.color = '#ff8800';
+            } else {
+                powerStatus = 'Critical!';
+                document.getElementById('powerStatus').style.color = '#ff0000';
+            }
+            document.getElementById('powerStatus').textContent = powerStatus;
+
+            // Update sun position for visual effect
+            const sunAngle = (timeOfDay - 6) / 12 * Math.PI;
+            if (timeOfDay >= 6 && timeOfDay <= 18) {
+                sunLight.position.x = Math.cos(sunAngle) * 50;
+                sunLight.position.y = Math.sin(sunAngle) * 50 + 20;
+                sunLight.intensity = 0.4 + Math.sin(sunAngle) * 0.4;
+            } else {
+                sunLight.intensity = 0.2; // Night time
+            }
+
+            // Update sky color based on time of day
+            if (timeOfDay >= 5 && timeOfDay <= 7) {
+                scene.background.setHex(0xFFA07A); // Dawn
+            } else if (timeOfDay > 7 && timeOfDay < 17) {
+                scene.background.setHex(0x87CEEB); // Day
+            } else if (timeOfDay >= 17 && timeOfDay <= 19) {
+                scene.background.setHex(0xFF6347); // Dusk
+            } else {
+                scene.background.setHex(0x191970); // Night
+            }
+        }
+
+        function toggleAnimation() {
+            animating = !animating;
+        }
+
+        function resetSimulation() {
+            currentMonth = 0;
+            tankLevel = 40000;
+            monthProgress = 0;
+            updateMonth();
+        }
+
+        function speedUp() {
+            speed = speed === 1 ? 3 : speed === 3 ? 10 : 1;
+        }
+
+        // Panel expand/minimize functions
+        function toggleWaterPanel() {
+            const content = document.getElementById('waterPanelContent');
+            const btn = document.getElementById('waterExpandBtn');
+            
+            if (content.classList.contains('expanded')) {
+                content.classList.remove('expanded');
+                btn.textContent = 'Expand';
+            } else {
+                content.classList.add('expanded');
+                btn.textContent = 'Minimize';
+            }
+        }
+
+        function togglePowerPanel() {
+            const content = document.getElementById('powerPanelContent');
+            const btn = document.getElementById('powerExpandBtn');
+            
+            if (content.classList.contains('expanded')) {
+                content.classList.remove('expanded');
+                btn.textContent = 'Expand';
+            } else {
+                content.classList.add('expanded');
+                btn.textContent = 'Minimize';
+            }
+        }
+
+        function toggleControlsPanel() {
+            const content = document.getElementById('controlsPanelContent');
+            const btn = document.getElementById('controlsExpandBtn');
+            
+            if (content.classList.contains('expanded')) {
+                content.classList.remove('expanded');
+                btn.textContent = 'Expand';
+            } else {
+                content.classList.add('expanded');
+                btn.textContent = 'Minimize';
+            }
+        }
+
+        // Tab switching functions
+        function switchWaterTab(tab) {
+            // Toggle tab buttons
+            const waterTabs = document.querySelectorAll('#info .tab-button');
+            waterTabs.forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            // Toggle content
+            document.getElementById('waterOverview').classList.remove('active');
+            document.getElementById('waterBreakdown').classList.remove('active');
+            
+            if (tab === 'overview') {
+                document.getElementById('waterOverview').classList.add('active');
+            } else {
+                document.getElementById('waterBreakdown').classList.add('active');
+            }
+        }
+
+        function switchPowerTab(tab) {
+            // Toggle tab buttons
+            const powerTabs = document.querySelectorAll('#powerInfo .tab-button');
+            powerTabs.forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            // Toggle content
+            document.getElementById('powerOverview').classList.remove('active');
+            document.getElementById('powerBreakdown').classList.remove('active');
+            
+            if (tab === 'overview') {
+                document.getElementById('powerOverview').classList.add('active');
+            } else {
+                document.getElementById('powerBreakdown').classList.add('active');
+            }
+        }
+
+        // Animation loop
+        let lastUpdate = Date.now();
+        function animate() {
+            requestAnimationFrame(animate);
+
+            if (animating) {
+                const now = Date.now();
+                const delta = (now - lastUpdate) / 1000;
+                lastUpdate = now;
+
+                monthProgress += delta * speed * 0.3; // 0.3 = roughly 3 seconds per month at speed 1
+
+                if (monthProgress >= 1) {
+                    monthProgress = 0;
+                    currentMonth = (currentMonth + 1) % 12;
+                    updateMonth();
+                }
+
+                // Animate rain
+                if (rain.visible) {
+                    const positions = rain.geometry.attributes.position.array;
+                    for (let i = 1; i < positions.length; i += 3) {
+                        positions[i] -= 0.5;
+                        if (positions[i] < 0) {
+                            positions[i] = 40;
+                        }
+                    }
+                    rain.geometry.attributes.position.needsUpdate = true;
+                }
+            } else {
+                lastUpdate = Date.now();
+            }
+
+            // Rotate camera slowly
+            const time = Date.now() * 0.0001;
+            camera.position.x = Math.cos(time) * 50;
+            camera.position.z = Math.sin(time) * 50;
+            camera.lookAt(0, 5, 0);
+
+            renderer.render(scene, camera);
+        }
+
+        // Handle window resize
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Initialize
+        updateMonth();
+        animate();
+    </script>
+</body>
+</html>
